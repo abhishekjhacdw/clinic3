@@ -240,18 +240,27 @@ This is a manual browser and EHR check, not a unit test.
 
 ## Release hold
 
-- [ ] Obtain recorded policy and native workflow sign-off and a passing website
-  link check. Other PRD/ARD gates remain with their owners at the specified
-  gates, including reporting and reconciliation, reminders, staff schedule,
-  privacy/security, accessibility/performance, operations/training, and budget.
-  This checklist does not clear those gates.
-- [ ] After explicit launch approval, authorized staff apply and verify approved
-  production settings manually in the native EHR admin interface. The authorized
-  website publisher releases and rechecks the link and fallback.
-- [ ] If a launch-blocking problem appears, use verified native pause controls
-  to cover direct portal entry, coordinate the website fallback, and preserve
-  confirmed appointments. Removing the link alone is not a pause. Resume only
-  with the agreed authority and checks.
+**TASK-005 / AC-007 — Evidence pending; keep public scheduling disabled.** Use
+the [release and pause runbook](scheduling-release-and-pause-runbook.md) to
+record evidence, owner sign-offs and go/no-go in the clinic change record.
+
+- [ ] Record policy and native Must workflow sign-offs, including reminders and
+  staff view, accepted [KPI-001 evidence](after-hours-conversion.md), and a passing
+  website preview check. Keep open PRD/ARD items at their source-defined gates.
+- [ ] Record privacy/security sign-off with vendor scanning and inventory evidence
+  and verified synthetic audit events. Record approved accessibility, availability,
+  recovery and response-time targets and passing results. Missing required
+  evidence, unresolved in-scope Critical/High findings or other blockers stop release.
+- [ ] Record approved costs, rollout, monitoring, support/escalation, operator
+  training, and passing pause/resume rehearsal covering direct entry, phone
+  fallback, downtime, confirmed records and reconciliation of unclear outcomes.
+- [ ] With public scheduling off, have authorized staff manually apply approved
+  settings and record a passing comparison to the accepted test checklist before
+  enablement. Obtain explicit go/no-go approval before native enablement and website
+  publishing; recheck the link and fallback. There is no fixed launch date.
+- [ ] If a launch blocker appears, execute the runbook's native pause; removing the
+  website link alone does not stop direct entry. Resume only after reconciliation,
+  verified recovery and recorded authorization.
 
 The EHR remains the appointment system of record. No new application, custom
 API, queue, automated feed, replica, migration, or scheduling store is part of
