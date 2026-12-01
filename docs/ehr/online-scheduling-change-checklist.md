@@ -43,6 +43,79 @@ in the vendor test tenant.
   available audit evidence before any retry or manual rebooking. Do not give
   a confirmation that is not backed by a committed EHR write.
 
+## Native booking setup (TASK-002, JOURNEY-001, ARD-API-002)
+
+**Status: blocked; no tenant configuration applied and no booking checks run.**
+The authorized EHR administrator needs the approved synthetic test tenant,
+native admin access, approved visit and identity rules, clinic hours and time
+zone, and failure handoffs. The scheduling lead approves policy before
+configuration sign-off (OQ-002, ARC-OQ-003); the EHR administrator and vendor
+verify native capabilities before workflow acceptance (OQ-003, ARC-OQ-002).
+Record the actual native controls, setting values and scope in the approved
+change record. If a required behavior cannot be configured or demonstrated,
+keep the workflow on hold; do not emulate it on the website.
+
+1. **Select:** Expose only the approved visit types for each eligible patient
+   path; keep excluded visits phone-only. Present live EHR dates and times in
+   the approved clinic time zone. Changing the visit or date clears the
+   selected time. With no times on the selected date, direct the patient to
+   another date. Require a current time selection before review.
+2. **Verify:** New patients may book without portal sign-in only after
+   completing native contact verification with valid required contact fields
+   and a valid verification code. Existing patients may book only with a valid
+   native portal session established through portal sign-in. For missing or
+   invalid inputs, incomplete, failed or expired verification, or failed
+   sign-in, block the write and offer an actionable correction or the approved
+   support handoff. After the applicable gate succeeds, restore the intended
+   selection only if the vendor supports it and the slot is still eligible and
+   available. Otherwise, require reselection from live availability.
+3. **Review and confirm:** Use the native visit summary and confirmation
+   control. Returning to selection from review creates no appointment. At
+   confirmation, require the EHR to recheck the applicable identity gate
+   (valid native contact verification for new patients; a valid portal session
+   for existing patients), visit eligibility, and live slot availability.
+   Block the write if any check fails and prevent competing writes for the
+   same slot.
+   Only the EHR commits. Show confirmation only after it records the booking.
+   For a definite slot loss, show that the time is no longer available and
+   return the patient to current availability without a success message.
+4. **Hand off:** Keep new-patient confirmation generic until portal sign-in.
+   Use only native activation linked to the booking and native portal entry;
+   contact verification alone never reveals appointment details or grants
+   management access. If activation or linking fails or is ambiguous, give the
+   approved support handoff without exposing details or granting access.
+5. **Reconcile uncertain outcomes:** If confirmation is interrupted and the
+   write result is unknown, do not claim success or invite a blind retry.
+   Direct the patient to the approved handoff. Authorized staff check the
+   authoritative EHR schedule and available audit evidence in approved systems.
+   If committed, resolve the original booking without another write. If staff
+   establish that no write occurred, recheck availability and follow approved
+   retry or phone booking procedures. If still unclear, escalate and defer
+   another write; use the approved downtime process if the EHR is unavailable.
+
+Use **Book a visit** and **Visit summary** from the prototype only as behavior
+guidance. Do not copy its routes, fixed dates or time zone, sample data, demo
+code or sign-in persona controls, or simulated conflicts.
+
+### Booking acceptance in the synthetic tenant
+
+These are manual browser and EHR checks, not unit tests. Use synthetic
+accounts, contact destinations and slots only. For after-hours checks, record
+the attempt time against approved clinic hours and time zone. Compare the EHR
+schedule before and after each case and consult available native audit
+evidence; a screen message alone does not prove a write or its absence. Use
+the evidence and escalation rules under Native capability verification.
+
+| Criterion and case | Procedure and required result |
+| --- | --- |
+| AC-002 — New patient | From a clean unsigned-in session after hours, select an approved live slot, complete native contact verification, review the intended slot or explicitly reselect, and confirm. Exactly one matching EHR booking exists. The unsigned-in success screen is generic; the native linked activation and sign-in lead to the correct booking. Verification alone, failed linking and another patient's account cannot expose the booking details. |
+| AC-002 — Existing patient | From a separate unsigned-in session after hours, select a different approved live slot and sign in through the native portal. Review the intended slot or explicitly reselect, then confirm. Exactly one matching EHR booking exists for the signed-in patient. |
+| AC-002 — Blocked paths | Try absent or invalid contact fields; missing, wrong or expired codes; missing or invalid sign-in credentials; and leaving the gate incomplete. Check that correction or the approved handoff is available, and no attempt produces a booking or confirmation. Check that an excluded visit is phone-only and cannot be booked, including if an approved visit or session loses eligibility between review and confirm. |
+| AC-003 — Empty or stale selection | Select a live time, change the visit, then repeat by changing the day. Verify that each change clears the old time and prevents review until a current time is selected. On a date with no available times, use the choose-another-date guidance to find current availability. Return from review to selection and verify that none of these actions writes a booking or shows success. |
+| AC-003 — Slot lost during identity gate | Take the selected time in another session while the first patient is verifying contact or signing in. After the gate completes, verify that the unavailable selection cannot proceed to confirmation and that the patient can reselect from live availability. |
+| AC-003 — Contested slot | In two independent eligible sessions, bring the same single-capacity live slot to review before either confirms, then submit both native confirmations concurrently. Check for exactly one committed booking and a confirmation only in the winning session. The losing session sees slot loss, returns to refreshed availability without the lost time, and can choose a different available time and confirm it once. Verify the schedule after the race and after recovery. |
+| AC-003 — Uncertain write | With a vendor-supported interruption in the test tenant, exercise a submission whose result is unknown to the patient. Verify no false confirmation or blind retry; rehearse the approved handoff and EHR reconciliation for a recorded booking, a definite no-write and an unresolved outcome. Confirm recovery does not create a duplicate. |
+
 ## Native capability verification
 
 **Owner:** EHR administrator with vendor support; scheduling lead accepts
@@ -54,12 +127,12 @@ and vendor support, and keep public enablement on hold. Do not build a substitut
 
 | Check in the synthetic vendor test tenant | Pass condition |
 | --- | --- |
-| After-hours booking and identity gates | A contact-verified new patient and a signed-in existing patient can each book an approved live slot. An unverified new patient, a signed-out existing patient, or a patient selecting an ineligible visit cannot complete booking. Confirmations match the live EHR schedule. |
+| After-hours booking and identity gates | Pass the AC-002 checks in Booking acceptance in the synthetic tenant. |
 | Linked portal activation and ownership | Contact verification alone does not permit management. After activating the correctly linked account and signing in, the patient sees and can move their eligible first booking. A different patient cannot view or move it; failed linking does not grant access. |
 | Existing phone booking and online booking | In separate checks, the rightful signed-in patient can find and move an already-existing eligible phone booking and an eligible online booking on the same live schedule. The EHR shows the confirmed replacement and releases the old time for that appointment. |
 | Eligibility and cutoff | Ineligible moves are refused. For each cutoff rule, check immediately before, exactly at, and immediately after the boundary in the approved clinic time zone, including applicable daylight-saving behavior. A denied move leaves the original intact and gives the approved phone handoff. |
 | Cutoff crossed between selection and confirmation | Select an eligible replacement before the applicable cutoff. Without reselecting, attempt to confirm after the cutoff in the approved clinic time zone. The EHR rejects the move, writes no replacement appointment, and preserves the original appointment unchanged. The patient receives no success confirmation and sees the approved phone handoff. Verify both appointment outcomes in the EHR schedule. |
-| Contested booking | Start with one available live slot and two separate eligible patient sessions. Both select the same slot before either confirms, then both attempt to confirm. Exactly one booking commits in the EHR, and only the winning session receives a confirmation that matches that booking. The other session receives no booking confirmation and can return to live availability. |
+| No-slot, contested or uncertain booking | Pass the AC-003 checks in Booking acceptance in the synthetic tenant. |
 | Contested or failed move | Take the replacement slot in another session after selection but before confirmation. The move creates no replacement for the moving patient, shows no success, and preserves the original booking. Verify the EHR schedule, not just the screen. |
 | Staff permissions and native pause | Authorized staff can pause affected workflows, including direct portal access, without losing confirmed appointments. Unapproved staff cannot change configuration, pause, report, or audit. Rehearse the approved resume and recheck workflows without exposing them publicly. |
 
