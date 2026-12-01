@@ -1,0 +1,237 @@
+{
+  "feature_id": "FEAT-001",
+  "task_id": "TASK-006",
+  "usage": {
+    "environment": "Synthetic vendor test tenant only; these are logical records for manual staging, not a vendor import or API payload.",
+    "setup": "Use native tenant tools and approved synthetic contact routes and sign-in material managed outside this file. Fixture aliases are not EHR identifiers or credentials. Start each scenario and outline example from an independent baseline; reset synthetic writes between runs.",
+    "policy": "Resolve approved visit eligibility, hours, time zone, boundary rules, reporting definitions, and quality gates from the clinic change record. No fixture value sets clinic policy. Missing approval or native support blocks the affected evidence; do not substitute browser-clock changes or simulated outcomes for native behavior."
+  },
+  "records": {
+    "clock-policy-relative": {
+      "kind": "clock_plan",
+      "fixture_reference_utc": "2030-02-04T00:00:00Z",
+      "reference_use": "Stable fixture epoch, not a clinic time or launch date. Bind the logical anchors once per run to approved test-tenant instants and record their resolved UTC values as test evidence. If the vendor clock cannot be controlled, stage appointments around equivalent real tenant boundary instants and capture native timing evidence.",
+      "anchors": {
+        "after_hours": "Approved closed-hours instant for booking the separately staged future slots.",
+        "before_cutoff": "A native decision instant strictly before the original appointment's approved cutoff with enough margin to complete ordinary moves or replacement contention.",
+        "cutoff_minus_one_tick": "Last native decision tick before the cutoff for that original appointment.",
+        "exact_cutoff": "The original appointment's cutoff resolved using the approved clinic time zone and visit rule; use native decision precision.",
+        "cutoff_plus_one_tick": "First native decision tick after that cutoff.",
+        "browser_zone": "A supported device time zone differing from the approved clinic zone at the boundary instant."
+      }
+    },
+    "patient-new": { "kind": "patient", "alias": "Synthetic Rowan", "portal_state": "new; provision linked activation only when the case calls for it" },
+    "patient-existing": { "kind": "patient", "alias": "Synthetic Avery", "portal_state": "active and linked" },
+    "patient-other": { "kind": "patient", "alias": "Synthetic Jordan", "portal_state": "active and linked only to their own record" },
+    "account-unlinked": { "kind": "portal_account", "actor_ref": "patient-new", "link_state": "signed-in test account with no link to the first booking" },
+    "staff-reviewer": { "kind": "staff", "role": "EHR schedule and audit reviewer", "scope": "Read synthetic schedule and relevant audit evidence; no configuration or publishing." },
+    "staff-reporter": { "kind": "staff", "role": "authorized reporting staff", "scope": "Approved native reports and phone reconciliation only; no scheduling configuration or publishing." },
+    "staff-operator": { "kind": "staff", "role": "authorized EHR operator", "scope": "Approved native pause and resume only; no website publishing." },
+    "staff-publisher": { "kind": "staff", "role": "authorized website publisher", "scope": "Existing website entry and fallback only; no patient records or EHR configuration." },
+    "visit-approved": { "kind": "visit", "bind_to": "A clinic-approved routine test-tenant visit eligible for booking and moving." },
+    "visit-excluded": { "kind": "visit", "bind_to": "A clinic-approved exclusion from public booking and online rescheduling; stage an existing visit of this type through authorized staff." },
+    "slot-book-new": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Distinct future slot offered at after_hours." },
+    "slot-book-existing": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Distinct future slot offered at after_hours." },
+    "slot-book-shared": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Single-capacity slot offered to both eligible contenders." },
+    "slot-book-alternative": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Distinct live alternative still offered after contention." },
+    "slot-move-phone": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Distinct replacement for the phone appointment." },
+    "slot-move-online": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Distinct replacement for the online appointment." },
+    "slot-move-first": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Distinct replacement for the new patient's first appointment." },
+    "slot-move-cutoff": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Keep available throughout each independent cutoff case so slot contention cannot affect the outcome." },
+    "slot-move-contested": { "kind": "slot", "visit_ref": "visit-approved", "state": "available", "schedule_as": "Single-capacity replacement available at move review and booked by the other eligible patient before the owner's submit." },
+    "appointment-phone": { "kind": "appointment", "patient_ref": "patient-existing", "visit_ref": "visit-approved", "origin": "phone", "state": "confirmed", "schedule_as": "Distinct original time, movable at before_cutoff." },
+    "appointment-online": { "kind": "appointment", "patient_ref": "patient-existing", "visit_ref": "visit-approved", "origin": "online", "state": "confirmed", "schedule_as": "Distinct original time, movable at before_cutoff." },
+    "appointment-first": { "kind": "appointment", "patient_ref": "patient-new", "visit_ref": "visit-approved", "origin": "online after contact verification", "state": "confirmed", "schedule_as": "First booking, initially without linked activation and movable at before_cutoff after linked sign-in." },
+    "appointment-excluded": { "kind": "appointment", "patient_ref": "patient-existing", "visit_ref": "visit-excluded", "origin": "phone", "state": "confirmed", "schedule_as": "Distinct original time; isolate exclusion from cutoff by choosing a time that would otherwise allow a move." },
+    "appointment-cutoff": { "kind": "appointment", "patient_ref": "patient-existing", "visit_ref": "visit-approved", "origin": "phone", "state": "confirmed", "schedule_as": "Distinct original time that defines the cutoff anchors; reset before each boundary case." },
+    "appointment-contended": { "kind": "appointment", "patient_ref": "patient-existing", "visit_ref": "visit-approved", "origin": "online", "state": "confirmed", "schedule_as": "Distinct original time; stay strictly before cutoff throughout the unavailable replacement case." },
+    "case-website-link": {
+      "kind": "workflow_case",
+      "staff_refs": ["staff-publisher", "staff-reviewer"],
+      "inputs": ["Approved public HTTPS destination and approved phone instructions", "Signed-out clean session", "Navigation, analytics and public-log review", "Before and after EHR schedule and audit review"],
+      "expected": "No submission, no patient or appointment data in the handoff, no EHR write; phone guidance remains available."
+    },
+    "case-cutoff": {
+      "kind": "workflow_case",
+      "clock_ref": "clock-policy-relative",
+      "appointment_ref": "appointment-cutoff",
+      "replacement_ref": "slot-move-cutoff",
+      "runs": [
+        {
+          "case": "move entry",
+          "entry_evaluated_at_each": [
+            "cutoff_minus_one_tick",
+            "exact_cutoff",
+            "cutoff_plus_one_tick"
+          ],
+          "expected": "Apply the approved rule at each tick, including equality. Entry alone does not change the original or write a replacement."
+        },
+        {
+          "case": "move confirmation",
+          "reach_review_at": "before_cutoff",
+          "confirmation_evaluated_at_each": [
+            "cutoff_minus_one_tick",
+            "exact_cutoff",
+            "cutoff_plus_one_tick"
+          ],
+          "expected": "Apply the approved rule at each tick. Denial gives call guidance and leaves no replacement write or confirmation; success replaces the original time."
+        },
+        {
+          "case": "crosses cutoff without reselecting",
+          "reach_review_at": "before_cutoff",
+          "confirmation_evaluated_at": "cutoff_plus_one_tick",
+          "expected": "Call guidance; original time retained; no replacement write or confirmation."
+        }
+      ],
+      "reviewer_ref": "staff-reviewer",
+      "timing_evidence": "Use browser_zone and repeat for each applicable approved cutoff and daylight-saving boundary. Verify each requested tick using approved native evidence of EHR decision time for the named phase, not browser time or request arrival. Missing or off-target decision timing cannot pass the case."
+    },
+    "report-periods": {
+      "kind": "report_case",
+      "input": "Bind each anchor to the start of a closed-hours staging block in its approved comparable test period. Stage qualifying intents for the approved visit; exclude browsing. Reconcile after both periods and all confirmation windows mature.",
+      "expected_if_all_staged_groups_qualify_and_quality_gates_pass": {
+        "baseline": {
+          "attempt_groups": 2,
+          "verified_converted_groups": 1,
+          "conversion": 0.5
+        },
+        "follow_up": {
+          "attempt_groups": 4,
+          "verified_converted_groups": 2,
+          "conversion": 0.5
+        }
+      },
+      "retention": "Exercise with synthetic evidence at the sources; retain approved aggregates only outside those sources during the clinic workflow. Withhold an unreliable comparison under the approved quality rules.",
+      "timestamp_plan": {
+        "anchors": [
+          "baseline",
+          "follow_up"
+        ],
+        "offset_unit": "Resolve each timestamp as anchor plus offset times one positive step supported by source precision. Offset denotes intent time for attempts and authoritative event time for schedule evidence; outcomes reflect the state at reconciliation. Keep all attempts in the selected closed-hours blocks, one step inside the approved retry window and two steps inside the approved confirmation window from the applicable anchor. Record resolved timestamps at the sources. If approved windows or source precision cannot support staging, block the evidence rather than guessing."
+      },
+      "source_binding": "Stage source_evidence only through approved native fields or approved source evidence. Bind intent markers to the minimum approved evidence that distinguishes intents, and confirmation markers to approved claim and authoritative linkage evidence. Markers describe synthetic equality or difference, not new fields or mandatory literal vendor IDs. If a binding or source-visible outcome is unavailable, record the feasibility gap and withhold the result. Staff derive groups, matches and counts independently at the sources before consulting the expected reconciliation; fixture keys and the answer key are not proof.",
+      "expected_reconciliation": {
+        "retry_groups": [
+          [
+            "attempt-base-voicemail",
+            "attempt-base-phone-retry"
+          ],
+          [
+            "attempt-follow-online",
+            "attempt-follow-online-retry"
+          ]
+        ],
+        "verified_matches": {
+          "confirmation-base": [
+            "attempt-base-voicemail",
+            "attempt-base-phone-retry"
+          ],
+          "confirmation-follow-phone": [
+            "attempt-follow-phone"
+          ],
+          "confirmation-follow-online": [
+            "attempt-follow-online",
+            "attempt-follow-online-retry"
+          ]
+        },
+        "unmatched_attempt_refs": [
+          "attempt-follow-unmatched"
+        ],
+        "unverified_candidate_refs": [
+          "confirmation-unverified"
+        ]
+      }
+    },
+    "attempt-base-voicemail": { "kind": "report_attempt", "source": "voicemail", "source_evidence": { "anchor": "baseline", "offset": 0, "intent_marker": "SYN-INTENT-01", "outcome": "callback requested" }},
+    "attempt-base-phone-retry": { "kind": "report_attempt", "source": "phone", "source_evidence": { "anchor": "baseline", "offset": 1, "intent_marker": "SYN-INTENT-01", "confirmation_marker": "SYN-CONF-01", "outcome": "booking recorded" }},
+    "attempt-base-phone-failure": { "kind": "report_attempt", "source": "phone", "source_evidence": { "anchor": "baseline", "offset": 1, "intent_marker": "SYN-INTENT-02", "outcome": "no eligible slot" }},
+    "attempt-follow-phone": { "kind": "report_attempt", "source": "phone", "source_evidence": { "anchor": "follow_up", "offset": 0, "intent_marker": "SYN-INTENT-03", "confirmation_marker": "SYN-CONF-03", "outcome": "booking recorded" }},
+    "attempt-follow-online": { "kind": "report_attempt", "source": "native EHR outcome report", "source_evidence": { "anchor": "follow_up", "offset": 0, "intent_marker": "SYN-INTENT-04", "outcome": "slot unavailable" }},
+    "attempt-follow-online-retry": { "kind": "report_attempt", "source": "native EHR outcome report", "source_evidence": { "anchor": "follow_up", "offset": 1, "intent_marker": "SYN-INTENT-04", "confirmation_marker": "SYN-CONF-04", "outcome": "booking recorded" }},
+    "attempt-follow-online-failure": { "kind": "report_attempt", "source": "native EHR outcome report", "source_evidence": { "anchor": "follow_up", "offset": 1, "intent_marker": "SYN-INTENT-05", "outcome": "slot unavailable" }},
+    "attempt-follow-unmatched": { "kind": "report_attempt", "source": "native EHR outcome report", "source_evidence": { "anchor": "follow_up", "offset": 1, "intent_marker": "SYN-INTENT-06", "confirmation_marker": "SYN-CONF-06", "outcome": "success reported" }},
+    "confirmation-base": { "kind": "report_confirmation", "source": "native EHR schedule", "source_evidence": { "anchor": "baseline", "offset": 2, "intent_marker": "SYN-INTENT-01", "confirmation_marker": "SYN-CONF-01", "status": "committed" }},
+    "confirmation-follow-phone": { "kind": "report_confirmation", "source": "native EHR schedule", "source_evidence": { "anchor": "follow_up", "offset": 1, "intent_marker": "SYN-INTENT-03", "confirmation_marker": "SYN-CONF-03", "status": "committed" }},
+    "confirmation-follow-online": { "kind": "report_confirmation", "source": "native EHR schedule", "source_evidence": { "anchor": "follow_up", "offset": 2, "intent_marker": "SYN-INTENT-04", "confirmation_marker": "SYN-CONF-04", "status": "committed" }},
+    "confirmation-unverified": { "kind": "report_confirmation_candidate", "source": "native EHR schedule", "source_evidence": { "anchor": "follow_up", "offset": 2, "intent_marker": "SYN-INTENT-06", "confirmation_marker": "SYN-CONF-07", "status": "pending, not committed" }},
+    "case-pause-resume": {
+      "kind": "operations_evidence_case",
+      "staff_refs": [
+        "staff-operator",
+        "staff-publisher",
+        "staff-reviewer"
+      ],
+      "preserved_appointment_refs": [
+        "appointment-phone",
+        "appointment-online",
+        "appointment-contended"
+      ],
+      "interrupted_booking": {
+        "patient_ref": "patient-other",
+        "slot_ref": "slot-book-shared",
+        "native_outcome": "Committed, but the patient did not see confirmation; reconcile rather than retry."
+      },
+      "interrupted_move": {
+        "appointment_ref": "appointment-online",
+        "replacement_ref": "slot-move-online",
+        "native_outcome": "Not committed; original time still booked. No retry while paused or before verification and approval."
+      },
+      "resume_booking_slot_ref": "slot-book-alternative",
+      "resume_move_appointment_ref": "appointment-phone",
+      "resume_move_slot_ref": "slot-move-phone",
+      "inputs": [
+        "Approved native pause and resume control",
+        "Website and direct portal entry",
+        "Phone and downtime instructions",
+        "Native schedule and audit evidence",
+        "Documented resume decision"
+      ],
+      "open_reviews_at_pause": {
+        "booking": {
+          "patient_ref": "patient-other",
+          "slot_ref": "slot-book-existing"
+        },
+        "move": {
+          "patient_ref": "patient-existing",
+          "appointment_ref": "appointment-contended",
+          "replacement_ref": "slot-move-contested"
+        },
+        "procedure": "Stage both eligible reviews in independent patient sessions, separate from the interrupted attempts. Keep both selected slots available and the move before cutoff. After native pause takes effect, attempt confirmation from both original sessions without reopening either workflow.",
+        "expected": "Neither patient receives confirmation. Authorized staff find no booking or replacement write, both selected slots remain unbooked, and the original appointment is unchanged."
+      }
+    },
+    "case-accessibility": {
+      "kind": "quality_evidence_case",
+      "patient_refs": ["patient-new", "patient-existing"],
+      "appointment_ref": "appointment-first",
+      "inputs": ["Approved browser and assistive technology combinations", "Keyboard-only and screen-reader journeys", "Entry, fallback, booking, verification, sign-in, activation and move", "Label, focus order and visibility, error, status and confirmation observations"],
+      "expected": "Record a result against each approved accessibility criterion."
+    },
+    "case-service-quality": {
+      "kind": "quality_evidence_case",
+      "recovery_case_ref": "case-pause-resume",
+      "reviewer_ref": "staff-reviewer",
+      "inputs": ["Scoped availability evidence with agreed observation window and exclusions", "Agreed restoration and acceptable data-loss limits, start and stop events, and before/after EHR records", "Agreed peak workload, sample or percentile rules, timing boundaries and limits for booking, moves and cross-provider daily view", "Vendor-approved tenant or scoped vendor measurements"],
+      "expected": "Record measured results against approved criteria; missing or failing required evidence blocks release."
+    },
+    "case-release-gate": {
+      "kind": "release_evidence_case",
+      "case_refs": ["case-website-link", "case-pause-resume", "case-accessibility", "case-service-quality", "report-periods"],
+      "required_evidence": ["Passing Must workflow evidence", "Passing link and fallback check", "Staff training and support readiness", "Scoped vendor security scanning and inventory evidence with no unresolved release-blocking findings", "Privacy sign-off", "Passing quality and pause rehearsal evidence", "Closed launch blockers and recorded go approval"],
+      "runs": [
+        { "evidence_state": "each required item individually missing, failed or unapproved", "expected": "Remain disabled." },
+        { "evidence_state": "all required evidence passing and approved", "expected": "Eligible for authorized release; this walkthrough does not publish production changes." }
+      ]
+    }
+  },
+  "scenarios": {
+    "FAC-001": ["case-website-link", "clock-policy-relative", "patient-new", "patient-existing", "visit-approved", "slot-book-new", "slot-book-existing", "staff-reviewer"],
+    "FAC-002": ["patient-new", "patient-existing", "visit-approved", "visit-excluded", "slot-book-new", "slot-book-existing", "staff-reviewer"],
+    "FAC-003": ["patient-existing", "patient-other", "visit-approved", "slot-book-shared", "slot-book-alternative", "staff-reviewer"],
+    "FAC-004": ["clock-policy-relative", "patient-existing", "appointment-phone", "appointment-online", "slot-move-phone", "slot-move-online", "staff-reviewer"],
+    "FAC-005": ["clock-policy-relative", "patient-new", "patient-other", "account-unlinked", "appointment-first", "slot-move-first", "staff-reviewer"],
+    "FAC-006": ["clock-policy-relative", "case-cutoff", "patient-existing", "patient-other", "appointment-excluded", "appointment-cutoff", "appointment-contended", "slot-move-cutoff", "slot-move-contested", "staff-reviewer"],
+    "FAC-007": ["staff-reporter", "report-periods", "attempt-base-voicemail", "attempt-base-phone-retry", "attempt-base-phone-failure", "attempt-follow-phone", "attempt-follow-online", "attempt-follow-online-retry", "attempt-follow-online-failure", "attempt-follow-unmatched", "confirmation-base", "confirmation-follow-phone", "confirmation-follow-online", "confirmation-unverified"],
+    "FAC-008": ["case-pause-resume", "case-accessibility", "case-service-quality", "case-release-gate", "case-website-link", "staff-operator", "staff-publisher", "staff-reviewer"]
+  }
+}
